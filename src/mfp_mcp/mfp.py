@@ -83,6 +83,21 @@ def iso(ts: float | None) -> str | None:
     return dt.datetime.fromtimestamp(ts, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else None
 
 
+KG_TO_LB = 2.20462
+WEIGHT_MIN_KG = 30.0
+WEIGHT_MAX_KG = 300.0
+
+
+def kg_to_lb(weight_kg: float) -> float:
+    """Kilograms to pounds, rounded to 1 decimal (the unit MyFitnessPal stores)."""
+    return round(weight_kg * KG_TO_LB, 1)
+
+
+def lb_to_kg(weight_lb: float) -> float:
+    """Pounds to kilograms, rounded to 1 decimal."""
+    return round(weight_lb / KG_TO_LB, 1)
+
+
 class Mfp:
     def __init__(self, store: Store, transport: httpx.AsyncBaseTransport | None = None):
         self.store = store
@@ -202,6 +217,64 @@ class Mfp:
             if g.get("day_of_week") == weekday:
                 return g
         return item.get("default_goal")
+
+    # ---- weight ---------------------------------------------------------
+    async def measurements(
+        self, start_date: str | None = None, end_date: str | None = None, measurement_type: str = "Weight"
+    ) -> list[dict]:
+        """Weight history, newest entry per date, sorted ascending, in kg.
+
+        ``GET /v2/measurements`` is what MyFitnessPal's own web client calls. Its query params do not
+        filter server-side, so filter by type and date client-side. It returns at most 500 items,
+        newest first, with ``has_more``; page with ``offset`` until there is no more, or the oldest
+        item is before ``start_date``.
+        """
+        out: dict[str, dict] = {}
+        offset = 0
+        while True:
+            data = await self.api("GET", "/v2/measurements", params={"offset": offset})
+            items = data.get("items", []) if isinstance(data, dict) else []
+            if not items:
+                break
+            oldest: str | None = None
+            for item in items:
+                if str(item.get("type", "")).casefold() != measurement_type.casefold():
+                    continue
+                date = str(item.get("date", ""))[:10]
+                if not date:
+                    continue
+                if start_date and date < start_date:
+                    continue
+                if end_date and date > end_date:
+                    continue
+                try:
+                    value = float(item.get("value"))
+                except (TypeError, ValueError):
+                    continue
+                unit = str(item.get("unit", "pounds")).lower()
+                weight_lb = value if "pound" in unit else kg_to_lb(value)
+                if date not in out:
+                    out[date] = {"date": date, "weight_kg": lb_to_kg(weight_lb), "weight_lb": weight_lb, "unit": "kilograms"}
+                oldest = date if oldest is None or date < oldest else oldest
+            if not data.get("has_more"):
+                break
+            offset += len(items)
+            if start_date and oldest and oldest < start_date:
+                break
+        return [out[date] for date in sorted(out)]
+
+    async def log_weight(self, weight_kg: float, date: str) -> dict:
+        """Log a weight in kg for a date (YYYY-MM-DD). Converts to lb for the API, then verifies by reading back."""
+        if not WEIGHT_MIN_KG <= weight_kg <= WEIGHT_MAX_KG:
+            raise MfpError(400, f"weight must be between {WEIGHT_MIN_KG:.0f} and {WEIGHT_MAX_KG:.0f} kg, got {weight_kg}")
+        weight_lb = kg_to_lb(weight_kg)
+        await self.api(
+            "POST", "/v2/measurements", json={"items": [{"type": "Weight", "value": weight_lb, "date": date, "unit": "pounds"}]}
+        )
+        entries = await self.measurements(start_date=date, end_date=date)
+        if not entries:
+            raise MfpError(500, f"weight for {date} was not saved")
+        return entries[0]
 
     async def food(self, food_id: str) -> dict[str, Any]:
         return (await self.api("GET", f"/v2/foods/{food_id}"))["item"]
