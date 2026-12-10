@@ -34,6 +34,7 @@ class FakeMfp:
                 "nutritional_contents": {"energy": {"unit": "calories", "value": 105.0}, "protein": 1.3, "carbohydrates": 27.0, "fat": 0.4},
             }
         }
+        self.weights: dict[str, float] = {"2026-11-27": 206.1}  # date -> pounds (93.5 kg)
         self.cookies_seen: list[str] = []
         self.requests: list[tuple[str, str]] = []
         self._n = 0
@@ -117,6 +118,17 @@ class FakeMfp:
         if m and method == "DELETE":
             self.entries.pop(m[1], None)
             return httpx.Response(204)
+        if path == "/v2/measurements" and method == "GET":
+            items = [
+                {"type": "Weight", "value": lb, "date": date, "unit": "pounds"} for date, lb in sorted(self.weights.items(), reverse=True)
+            ]
+            total = len(items)
+            offset = int(q.get("offset", "0") or 0)
+            return httpx.Response(200, json={"items": items[offset:], "has_more": False, "total_entries": total})
+        if path == "/v2/measurements" and method == "POST":
+            for item in body["items"]:
+                self.weights[item["date"]] = float(item["value"])
+            return httpx.Response(201, json={"items": []})
         if path == "/v2/foods" and method == "POST":
             it = body["item"]
             fid = str(900 + len(self.foods))

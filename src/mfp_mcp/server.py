@@ -101,7 +101,8 @@ def create_app(
         "MyFitnessPal",
         instructions=(
             "Log and review food in the user's MyFitnessPal diary. Prefer My Foods (saved standard foods) when the user "
-            "names one. For other foods use search_food, show the draft (food, amount, kcal, meal) and log it only after the user agrees."
+            "names one. For other foods use search_food, show the draft (food, amount, kcal, meal) and log it only after the user agrees. "
+            "Also log and review body weight in kilograms with get_weight and log_weight."
         ),
         auth_server_provider=provider,
         auth=AuthSettings(
@@ -145,6 +146,29 @@ def create_app(
     async def get_day(date: str | None = None) -> dict:
         """Food diary for a day (default today): entries per meal with ids, totals, MyFitnessPal goals and what remains."""
         return await day_summary(valid_date(date))
+
+    @server.tool()
+    @guarded
+    async def get_weight(start_date: str | None = None, end_date: str | None = None) -> dict:
+        """Weight history in kilograms (default: all entries). Filter with YYYY-MM-DD dates."""
+        start = valid_date(start_date) if start_date else None
+        end = valid_date(end_date) if end_date else None
+        entries = await mfp.measurements(start_date=start, end_date=end)
+        latest = entries[-1] if entries else None
+        first = entries[0] if entries else None
+        change = round(latest["weight_kg"] - first["weight_kg"], 1) if latest and first and len(entries) >= 2 else None
+        return {"entries": entries, "latest": latest, "first": first, "change_kg": change}
+
+    @server.tool()
+    @guarded
+    async def log_weight(weight_kg: float, date: str | None = None) -> dict:
+        """Log a weight in kilograms (30-300 kg, default today). Returns the logged entry plus the latest history."""
+        if not 30 <= weight_kg <= 300:
+            raise ToolError("weight must be between 30 and 300 kg")
+        d = valid_date(date)
+        logged = await mfp.log_weight(weight_kg, d)
+        entries = await mfp.measurements()
+        return {"logged": logged, "latest": entries[-1] if entries else logged, "entries": entries}
 
     @server.tool()
     @guarded
