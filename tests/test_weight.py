@@ -58,7 +58,8 @@ def _tool_data(result):
 
 
 def test_mcp_get_and_log_weight(env):
-    client, *_ = env
+    client, mfp, _ = env
+    mfp.set_cookies(parse_cookie_header(COOKIES))
     tok, _ = oauth_login(client)
     data = _tool_data(call_tool(client, tok["access_token"], "get_weight"))
     assert data["latest"]["date"] == "2026-11-27"
@@ -73,7 +74,8 @@ def test_mcp_get_and_log_weight(env):
 
 
 def test_mcp_log_weight_validation_is_tool_error(env):
-    client, *_ = env
+    client, mfp, _ = env
+    mfp.set_cookies(parse_cookie_header(COOKIES))
     tok, _ = oauth_login(client)
     result = call_tool(client, tok["access_token"], "log_weight", {"weight_kg": 10.0, "date": "2026-12-10"})
     assert result.get("isError") is True
