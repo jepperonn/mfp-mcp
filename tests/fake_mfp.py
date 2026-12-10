@@ -120,8 +120,7 @@ class FakeMfp:
             return httpx.Response(204)
         if path == "/v2/measurements" and method == "GET":
             items = [
-                {"type": "Weight", "value": lb, "date": date, "unit": "pounds"}
-                for date, lb in sorted(self.weights.items(), reverse=True)
+                {"type": "Weight", "value": lb, "date": date, "unit": "pounds"} for date, lb in sorted(self.weights.items(), reverse=True)
             ]
             total = len(items)
             offset = int(q.get("offset", "0") or 0)

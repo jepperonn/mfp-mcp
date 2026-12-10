@@ -268,9 +268,7 @@ class Mfp:
         if not WEIGHT_MIN_KG <= weight_kg <= WEIGHT_MAX_KG:
             raise MfpError(400, f"weight must be between {WEIGHT_MIN_KG:.0f} and {WEIGHT_MAX_KG:.0f} kg, got {weight_kg}")
         weight_lb = kg_to_lb(weight_kg)
-        await self.api(
-            "POST", "/v2/measurements", json={"items": [{"type": "Weight", "value": weight_lb, "date": date, "unit": "pounds"}]}
-        )
+        await self.api("POST", "/v2/measurements", json={"items": [{"type": "Weight", "value": weight_lb, "date": date, "unit": "pounds"}]})
         entries = await self.measurements(start_date=date, end_date=date)
         if not entries:
             raise MfpError(500, f"weight for {date} was not saved")
