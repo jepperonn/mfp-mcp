@@ -35,6 +35,8 @@ def test_full_flow_and_tool_listing(env):
         "my_foods_save",
         "my_foods_delete",
         "status",
+        "get_weight",
+        "log_weight",
     } <= names
 
 
