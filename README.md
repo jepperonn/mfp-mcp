@@ -137,9 +137,16 @@ You can also save your standard meals once ("My Foods") with exact numbers. Then
 | `search_food` | Searches your **My Foods** first, then MyFitnessPal's food database |
 | `food_info` | Serving sizes of a MyFitnessPal food |
 | `log_food` | Logs one or more foods to a meal. If any item fails, nothing is logged |
+| `get_weight` / `log_weight` | Weight history and logging in kilograms (see [Weight](#weight)) |
 | `edit_entry` / `delete_entry` | Changes the servings of a diary entry, or deletes it |
 | `my_foods_list` / `my_foods_save` / `my_foods_delete` | Manages your standard foods. Saving also creates a private custom food in MyFitnessPal, so diary entries use exactly your numbers |
 | `status` | Is the MyFitnessPal login OK? Username, session expiry, last keep-alive |
+
+## Weight
+
+`get_weight` returns your weight history in kilograms, newest entry per date, with the latest, first and change in kg. Filter with `start_date` / `end_date` (YYYY-MM-DD). `log_weight` logs a weight in kilograms (30-300 kg, default today) and returns the logged entry plus the latest history.
+
+Use it for a Friday weigh-in, for example: *"I weigh 93.5 kg today"* – Muse logs it, then shows the trend since your last weigh-in. Like food logging, weight uses the same unofficial MyFitnessPal v2 API (`GET` / `POST /v2/measurements`, values stored in pounds, converted to/from kg here), with the same caveats: it can stop working if MyFitnessPal changes its site.
 
 ## Maintenance
 
@@ -233,7 +240,7 @@ Yes. Free allows one custom connector. Projects and higher usage limits depend o
 Fly.io bills about $3–4/month for the machine and volume ([check current pricing](https://fly.io/docs/about/pricing/)). MyFitnessPal Premium is not required, and this project is free.
 
 **Can it read my weight, exercise or water?**
-Not yet. Only food diary, goals and food search.
+Yes for weight: `get_weight` / `log_weight` (see [Weight](#weight)). Exercise and water are not supported yet – only food diary, goals, food search and weight.
 
 ## For developers
 
